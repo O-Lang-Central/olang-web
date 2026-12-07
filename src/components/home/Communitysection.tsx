@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import React, { useState } from "react";
 import { motion } from "framer-motion";
 
 const STATS = [
@@ -81,7 +81,7 @@ export function CommunitySection() {
   return (
     <section
       id="community"
-      className="py-24 px-[5%] border-t border-slate-900 bg-slate-950"
+      className="py-24 px-[5%] border-t border-white/[0.05] bg-slate-950"
     >
       <div className="max-w-[900px] mx-auto">
 
@@ -95,13 +95,13 @@ export function CommunitySection() {
         >
           {STATS.map(({ value, label }) => (
             <div key={label} className="text-center">
-              <p className="font-syne text-[36px] font-extrabold text-slate-100 tracking-[-1px] leading-none">{value}</p>
-              <p className="font-mono text-[11px] text-slate-500 uppercase tracking-widest mt-1">{label}</p>
+              <p className="font-syne text-[36px] font-extrabold text-white tracking-[-1px] leading-none">{value}</p>
+              <p className="font-mono text-[11px] text-white/60 uppercase tracking-widest mt-1">{label}</p>
             </div>
           ))}
-          <div className="hidden md:block w-px h-10 bg-slate-800" />
+          <div className="hidden md:block w-px h-10 bg-white/10" />
           <div className="text-center">
-            <p className="font-syne text-[15px] font-semibold text-slate-300 leading-snug max-w-[200px]">
+            <p className="font-syne text-[15px] font-semibold text-white/80 leading-snug max-w-[200px]">
               Forged in Africa.<br />Scaled Globally.
             </p>
           </div>
@@ -113,21 +113,21 @@ export function CommunitySection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
-          className="rounded-[24px] overflow-hidden border border-slate-800 bg-slate-900 shadow-2xl shadow-black/50"
+          className="rounded-[24px] overflow-hidden border border-white/10 bg-slate-900/50 shadow-2xl shadow-black/50"
         >
           <div className="grid md:grid-cols-2 gap-0">
 
             {/* Left — Email capture */}
-            <div className="p-10 border-b md:border-b-0 md:border-r border-slate-800">
-              <div className="inline-flex items-center gap-2 bg-amber-500/10 border border-amber-500/20 rounded-full px-3 py-1 mb-6">
+            <div className="p-10 border-b md:border-b-0 md:border-r border-white/10">
+              <div className="inline-flex items-center gap-2 bg-amber-400/10 border border-amber-400/20 rounded-full px-3 py-1 mb-6">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                 <span className="font-mono text-[11px] text-amber-400 tracking-[0.3px]">Early Access</span>
               </div>
 
-              <h3 className="font-syne text-[28px] font-extrabold text-slate-100 tracking-[-1px] leading-[1.15] mb-3">
+              <h3 className="font-syne text-[28px] font-extrabold text-white tracking-[-1px] leading-[1.15] mb-3">
                 Stay ahead of<br />governed AI.
               </h3>
-              <p className="text-[14px] text-slate-400 leading-relaxed mb-8 max-w-[340px]">
+              <p className="text-[14px] text-white/70 leading-relaxed mb-8 max-w-[340px]">
                 Get notified when we ship new resolvers, compliance frameworks, and
                 deployment guides. No spam — just signal.
               </p>
@@ -148,7 +148,7 @@ export function CommunitySection() {
                     onChange={e => setEmail(e.target.value)}
                     placeholder="your@email.com"
                     required
-                    className="flex-1 rounded-[10px] px-4 py-3 text-[14px] text-slate-100 outline-none transition-all font-mono bg-slate-950 border border-slate-800 focus:border-amber-500/50 placeholder:text-slate-600"
+                    className="flex-1 rounded-[10px] px-4 py-3 text-[14px] text-white outline-none transition-all font-mono bg-black/30 border border-white/10 focus:border-amber-400/50 placeholder:text-white/40"
                   />
                   <button
                     type="submit"
@@ -164,14 +164,14 @@ export function CommunitySection() {
                 <p className="text-[12px] text-red-400 mt-2">{message}</p>
               )}
 
-              <p className="text-[11px] text-slate-600 mt-4 font-mono">
+              <p className="text-[11px] text-white/50 mt-4 font-mono">
                 No spam. Unsubscribe any time.
               </p>
             </div>
 
             {/* Right — Community links */}
             <div className="p-10">
-              <p className="font-mono text-[11px] text-slate-500 uppercase tracking-widest mb-6">
+              <p className="font-mono text-[11px] text-white/60 uppercase tracking-widest mb-6">
                 Join the community
               </p>
 
@@ -182,14 +182,14 @@ export function CommunitySection() {
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`group flex items-center gap-4 p-4 rounded-[12px] transition-all bg-slate-950 border border-slate-800 hover:border-slate-700 ${color}`}
+                    className={`group flex items-center gap-4 p-4 rounded-[12px] transition-all bg-black/30 border border-white/10 hover:border-white/20 ${color}`}
                   >
                     <div className={`shrink-0 transition-colors ${iconColor}`}>{icon}</div>
                     <div>
                       <p className={`text-[14px] font-semibold transition-colors ${labelColor}`}>{label}</p>
-                      <p className="text-[12px] text-slate-500">{sub}</p>
+                      <p className="text-[12px] text-white/60">{sub}</p>
                     </div>
-                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4 text-slate-600 group-hover:text-slate-400 ml-auto transition-colors">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-4 h-4 text-white/50 group-hover:text-white/80 ml-auto transition-colors">
                       <path d="M7 13L13 7M13 7H7M13 7v6" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   </a>
@@ -197,9 +197,9 @@ export function CommunitySection() {
               </div>
 
               {/* Origin note */}
-              <div className="rounded-[12px] px-5 py-4 bg-slate-950 border border-slate-800">
-                <p className="text-[12px] text-slate-400 leading-relaxed">
-                  <span className="text-slate-200 font-medium">Built in public from day one.</span>{" "}
+              <div className="rounded-[12px] px-5 py-4 bg-black/30 border border-white/10">
+                <p className="text-[12px] text-white/70 leading-relaxed">
+                  <span className="text-white font-medium">Built in public from day one.</span>{" "}
                   Every resolver, every kernel decision, every compliance
                   framework — open source, auditable, and MIT licensed.
                   Africa surfaced the problems. The solutions belong to everyone.

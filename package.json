@@ -1,18 +1,30 @@
 {
-  "name": "olang-web",
+  "name": "@o-lang/studio",
   "version": "0.1.0",
-  "private": true,
+  "description": "O-Lang Studio: Visual Builder, Lab, and Playground for O-Lang workflows",
+  "bin": {
+    "olang-studio": "./bin/olang-studio.js"
+  },
+  "files": [
+    "bin/",
+    ".next/",
+    "public/",
+    "next.config.js",
+    "package.json"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.6.0",
     "@radix-ui/react-dialog": "^1.0.5",
     "@radix-ui/react-tabs": "^1.0.4",
     "@radix-ui/react-tooltip": "^1.0.7",
+    "@xyflow/react": "^13.0.3",
     "clsx": "^2.1.1",
     "framer-motion": "^11.2.10",
     "lucide-react": "^0.379.0",
@@ -36,5 +48,8 @@
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

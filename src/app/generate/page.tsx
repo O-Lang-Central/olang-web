@@ -1,5 +1,6 @@
 // FILE: olang-web/src/app/generate/page.tsx
-// STATUS: UPDATED - replace your existing file
+// STATUS: UPDATED - Added Missing Agents / RFP Bounty logic
+
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
@@ -45,9 +46,11 @@ interface GenResult {
   error?: string;
   error_code?: string;
   message?: string;
+  missing_resolvers?: string[]; // 🆕 ADDED
 }
 
-type ErrorKind = "pii" | "validation" | "cancelled" | "generic";
+type ErrorKind = "pii" | "validation" | "missing_resolvers" | "cancelled" | "generic"; // 🆕 ADDED missing_resolvers
+
 interface UiError {
   kind: ErrorKind;
   title: string;
@@ -56,6 +59,8 @@ interface UiError {
 }
 
 const MAX_DESCRIPTION = 4000;
+const GATEWAY_URL = process.env.NEXT_PUBLIC_GRAAS_GATEWAY_URL ?? "http://localhost:3000";
+const API_KEY = process.env.NEXT_PUBLIC_GRAAS_API_KEY ?? "graas_c8eb26d038e1f1cfdf93eb2bbbf444ca3eadb61c4a6cae59";
 
 // Simple inline icons to avoid extra dependencies (no animation library either).
 const svgProps = {
@@ -72,6 +77,8 @@ const Icons = {
   Check: () => <svg {...svgProps}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>,
   Alert: () => <svg {...svgProps}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>,
   Download: () => <svg {...svgProps}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>,
+  Dollar: () => <svg {...svgProps}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
+  Bell: () => <svg {...svgProps}><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>,
 };
 
 // Clipboard API needs a secure context; fall back to execCommand otherwise.
@@ -100,6 +107,17 @@ async function copyToClipboard(text: string): Promise<boolean> {
 function toUiError(status: number, data: GenResult | null): UiError {
   const code = data?.error_code;
   const message = data?.message || data?.error || (status ? `Server returned HTTP ${status}.` : "Request failed.");
+
+  // 🆕 ADDED: Handle MISSING_RESOLVERS specifically
+  if (code === "MISSING_RESOLVERS") {
+    const missing = data?.missing_resolvers?.join(", ") || "an agent";
+    return {
+      kind: "missing_resolvers",
+      title: "Unregistered Agent Detected",
+      message: `The generated workflow requires "${missing}", which is not yet in the registry. The .ol code is provided below so you can review it, and you can broadcast a bounty to get it built.`,
+      code,
+    };
+  }
 
   if (code === "PII_DETECTED" || message.startsWith("SECURITY:")) {
     return {
@@ -153,6 +171,14 @@ export default function GenerateWorkflowPage() {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [selectedAttempt, setSelectedAttempt] = useState<number | null>(null);
 
+  // 🆕 ADDED: Bounty & Waitlist State
+  const [missingAgents, setMissingAgents] = useState<string[]>([]);
+  const [showBountyModal, setShowBountyModal] = useState(false);
+  const [bountyAgent, setBountyAgent] = useState<string>("");
+  const [showNotifyModal, setShowNotifyModal] = useState(false);
+  const [notifyAgent, setNotifyAgent] = useState<string>("");
+  const [successMessage, setSuccessMessage] = useState("");
+
   const abortRef = useRef<AbortController | null>(null);
 
   // Fetch available tools on mount to show what the generator is grounded in.
@@ -187,6 +213,7 @@ export default function GenerateWorkflowPage() {
     setError(null);
     setResult(null);
     setSelectedAttempt(null);
+    setMissingAgents([]);
 
     try {
       const response = await fetch("/api/generate", {
@@ -205,7 +232,14 @@ export default function GenerateWorkflowPage() {
       }
 
       if (!response.ok || data?.ok === false) {
-        setError(toUiError(response.status, data));
+        const uiErr = toUiError(response.status, data);
+        setError(uiErr);
+        
+        // 🆕 ADDED: Capture missing agents for the bounty UI
+        if (uiErr.kind === "missing_resolvers" && data?.missing_resolvers) {
+          setMissingAgents(data.missing_resolvers);
+        }
+        
         // Keep the last attempt and history so the user can see what went wrong.
         if (data && (data.ol || data.history?.length)) setResult(data);
         return;
@@ -226,6 +260,55 @@ export default function GenerateWorkflowPage() {
 
   const handleCancel = () => abortRef.current?.abort();
 
+  // 🆕 ADDED: Broadcast Bounty
+    const handleBroadcastBounty = async (agentId: string) => {
+    try {
+      const res = await fetch(`${GATEWAY_URL}/v1/marketplace/rfp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-api-key": API_KEY },
+        body: JSON.stringify({ hirerId: "olang-kernel", capability: agentId, maxBudget: 10.0, description: `Build and certify a ${agentId} agent` })
+      });
+      if (res.ok) {
+        setSuccessMessage(`✅ Bounty broadcast for **${agentId}**! Developers will be notified.`);
+        setTimeout(() => setSuccessMessage(""), 4000); // Hide after 4 seconds
+        setShowBountyModal(false);
+      } else { throw new Error("Failed"); }
+    } catch (err) {
+      console.error("Failed to broadcast bounty:", err);
+      setSuccessMessage("❌ Failed to broadcast bounty. Please try again.");
+      setTimeout(() => setSuccessMessage(""), 4000);
+    }
+  };
+
+  const handleSubscribeNotification = async (agentId: string, channel: 'email' | 'webhook', webhookUrl?: string, email?: string) => {
+    try {
+      const res = await fetch(`${GATEWAY_URL}/v1/notifications/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-api-key": API_KEY },
+        body: JSON.stringify({ 
+          agentId, 
+          subscriberId: "user-workspace", 
+          channel,
+          webhookUrl: channel === 'webhook' ? webhookUrl : null,
+          email: channel === 'email' ? email : null
+        })
+      });
+      if (res.ok) {
+        const message = channel === 'webhook'
+          ? `✅ Webhook registered! We'll POST to ${webhookUrl} when ${agentId} is certified.`
+          : `✅ Subscribed! You'll be notified via email when ${agentId} is certified.`;
+        setSuccessMessage(message);
+        setTimeout(() => setSuccessMessage(""), 4000);
+        setShowNotifyModal(false);
+      } else { throw new Error("Failed"); }
+    } catch (err) {
+      console.error("Failed to subscribe:", err);
+      setSuccessMessage("❌ Failed to subscribe. Please try again.");
+      setTimeout(() => setSuccessMessage(""), 4000);
+    }
+  };
+
+  
   const history = result?.history ?? [];
   const selected = selectedAttempt != null ? history.find((h) => h.attempt === selectedAttempt) : undefined;
   const shownOl = selected ? selected.ol ?? "" : result?.ol ?? "";
@@ -286,6 +369,8 @@ export default function GenerateWorkflowPage() {
       ? { box: "bg-amber-500/10 border-amber-500/20", icon: "text-amber-400", title: "text-amber-300", text: "text-amber-200/80", tip: "text-amber-300/60" }
       : error?.kind === "cancelled"
       ? { box: "bg-slate-500/10 border-slate-500/20", icon: "text-slate-400", title: "text-slate-300", text: "text-slate-400", tip: "text-slate-500" }
+      : error?.kind === "missing_resolvers"
+      ? { box: "bg-amber-500/10 border-amber-500/20", icon: "text-amber-400", title: "text-amber-300", text: "text-amber-200/80", tip: "text-amber-300/60" }
       : { box: "bg-red-500/10 border-red-500/20", icon: "text-red-400", title: "text-red-400", text: "text-red-300/80", tip: "text-red-400/60" };
 
   const errorTip =
@@ -401,7 +486,9 @@ export default function GenerateWorkflowPage() {
           <div className="bg-slate-900 border border-slate-800 rounded-xl flex flex-col overflow-hidden min-h-[360px] lg:min-h-0">
             {/* Output Header */}
             <div className="flex items-center justify-between px-5 py-3 border-b border-slate-800 bg-slate-950/50">
+            
               <span className="font-mono text-xs text-slate-500 uppercase tracking-wider">Generated .ol Workflow</span>
+
               {shownOl && (
                 <div className="flex items-center gap-2">
                   <span role="status" className="text-[11px] font-mono text-slate-400">
@@ -428,7 +515,12 @@ export default function GenerateWorkflowPage() {
                 </div>
               )}
             </div>
-
+              {successMessage && (
+  <div className="bg-emerald-500/10 border-b border-emerald-500/20 px-5 py-3 flex items-center gap-3 animate-in fade-in slide-in-from-top-2">
+    <Icons.Check />
+    <span className="text-sm font-medium text-emerald-400">{successMessage}</span>
+  </div>
+)}
             {/* Output Body */}
             <div className="flex-1 relative bg-slate-950 overflow-auto min-h-0">
               {isLoading ? (
@@ -462,6 +554,35 @@ export default function GenerateWorkflowPage() {
                     </pre>
                   ) : (
                     <p className="p-5 text-sm text-slate-500 font-mono">This attempt produced no usable workflow text.</p>
+                  )}
+
+                  {/* 🆕 ADDED: Missing Agents Bounty UI */}
+                  {missingAgents.length > 0 && (
+                    <div className="border-t border-slate-800 bg-amber-500/5 p-5 space-y-3">
+                      <h4 className="text-sm font-semibold text-amber-400 flex items-center gap-2"><Icons.Alert /> Missing Agents Detected</h4>
+                      <p className="text-xs text-slate-400">The following agents are required but not in the registry. Broadcast a bounty to get them built!</p>
+                      <div className="space-y-2">
+                        {missingAgents.map((agentId) => (
+                          <div key={agentId} className="flex items-center justify-between bg-slate-900 border border-amber-500/20 rounded-lg p-3">
+                            <span className="font-mono text-sm text-amber-300">{agentId}</span>
+                            <div className="flex gap-2">
+                              <button 
+                                onClick={() => { setBountyAgent(agentId); setShowBountyModal(true); }} 
+                                className="text-xs font-bold text-slate-950 bg-blue-400 px-3 py-1.5 rounded-md hover:bg-blue-300 transition flex items-center gap-1"
+                              >
+                                <Icons.Dollar /> Broadcast 10 CR Bounty
+                              </button>
+                              <button 
+                                onClick={() => { setNotifyAgent(agentId); setShowNotifyModal(true); }} 
+                                className="text-xs font-semibold text-slate-300 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-md hover:bg-slate-700 transition flex items-center gap-1"
+                              >
+                                <Icons.Bell /> Notify Me
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   )}
 
                   {/* Attempt history */}
@@ -512,6 +633,180 @@ export default function GenerateWorkflowPage() {
           </div>
         </div>
       </main>
+
+      {/* 🆕 ADDED: Bounty Confirmation Modal */}
+      {showBountyModal && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={() => setShowBountyModal(false)}>
+          <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-lg font-bold text-slate-100 mb-2">Broadcast Bounty</h3>
+            <p className="text-sm text-slate-400 mb-4">Are you sure you want to broadcast a <strong className="text-slate-100">10 CR bounty</strong> for <strong className="text-slate-100">{bountyAgent}</strong>?</p>
+            <p className="text-xs text-slate-500 mb-6">The first certified developer to build and register this agent will automatically receive your escrowed funds.</p>
+            <div className="flex gap-3">
+              <button onClick={() => setShowBountyModal(false)} className="flex-1 py-2.5 bg-slate-800 text-slate-300 text-sm font-semibold rounded-lg hover:bg-slate-700 transition">Cancel</button>
+              <button onClick={() => handleBroadcastBounty(bountyAgent)} className="flex-1 py-2.5 bg-blue-400 text-slate-950 text-sm font-semibold rounded-lg hover:bg-blue-300 transition">Broadcast Bounty</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🆕 ADDED: Notification Subscription Modal */}
+          {/* 🆕 UPDATED: Notification Subscription Modal with Webhook Support */}
+      {showNotifyModal && (
+        <NotifyModal
+          agentId={notifyAgent}
+          onClose={() => setShowNotifyModal(false)}
+          onSuccess={(message) => {
+            setSuccessMessage(message);
+            setTimeout(() => setSuccessMessage(""), 4000);
+            setShowNotifyModal(false);
+          }}
+          onSubscribe={handleSubscribeNotification}
+        />
+      )}
+    </div>
+  );
+}
+
+// 🆕 NEW: Standalone NotifyModal Component with Webhook/Email Toggle
+function NotifyModal({ 
+  agentId, 
+  onClose, 
+  onSuccess,
+  onSubscribe
+}: { 
+  agentId: string; 
+  onClose: () => void;
+  onSuccess: (message: string) => void;
+  onSubscribe: (agentId: string, channel: 'email' | 'webhook', webhookUrl?: string, email?: string) => Promise<void>;
+}) {
+  const [channel, setChannel] = useState<'email' | 'webhook'>('webhook');
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [email, setEmail] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async () => {
+    setError('');
+    
+    if (channel === 'webhook' && !webhookUrl.trim()) {
+      setError('Please enter a webhook URL');
+      return;
+    }
+    if (channel === 'email' && !email.trim()) {
+      setError('Please enter an email address');
+      return;
+    }
+    if (channel === 'webhook' && !webhookUrl.startsWith('http')) {
+      setError('Webhook URL must start with http:// or https://');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await onSubscribe(agentId, channel, webhookUrl, email);
+      onSuccess(channel === 'webhook' 
+        ? `✅ Webhook registered! We'll POST to ${webhookUrl} when ${agentId} is certified.`
+        : `✅ Subscribed! You'll be notified via email when ${agentId} is certified.`
+      );
+    } catch (err) {
+      setError("Failed to subscribe. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onClick={onClose}>
+      <div className="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg p-6" onClick={(e) => e.stopPropagation()}>
+        <h3 className="text-lg font-bold text-slate-100 mb-2">Get Notified</h3>
+        <p className="text-sm text-slate-400 mb-4">
+          Be the first to know when <strong className="text-slate-100">{agentId}</strong> is certified and available.
+        </p>
+
+        {/* Channel Toggle */}
+        <div className="flex bg-slate-800 rounded-lg p-1 mb-4">
+          <button
+            onClick={() => setChannel('webhook')}
+            className={`flex-1 py-2 text-sm font-semibold rounded-md transition ${
+              channel === 'webhook' ? 'bg-blue-400 text-slate-950' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            🔗 Webhook (Slack/Discord)
+          </button>
+          <button
+            onClick={() => setChannel('email')}
+            className={`flex-1 py-2 text-sm font-semibold rounded-md transition ${
+              channel === 'email' ? 'bg-blue-400 text-slate-950' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            📧 Email
+          </button>
+        </div>
+
+        {/* Input Field */}
+        {channel === 'webhook' ? (
+          <div className="mb-4">
+            <label className="text-xs font-semibold text-slate-400 uppercase mb-1 block">Webhook URL</label>
+            <input
+              type="url"
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+              placeholder="https://hooks.slack.com/services/..."
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-blue-400/50 focus:ring-1 focus:ring-blue-400/20 font-mono"
+            />
+            <p className="text-xs text-slate-500 mt-2">
+              We'll POST a JSON payload to this URL when the agent is certified. Works with Slack, Discord, Zapier, or any custom endpoint.
+            </p>
+          </div>
+        ) : (
+          <div className="mb-4">
+            <label className="text-xs font-semibold text-slate-400 uppercase mb-1 block">Email Address</label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-lg text-sm text-slate-200 placeholder:text-slate-600 focus:outline-none focus:border-blue-400/50 focus:ring-1 focus:ring-blue-400/20"
+            />
+          </div>
+        )}
+
+        {error && (
+          <div className="mb-4 text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-2">
+            {error}
+          </div>
+        )}
+
+        <div className="flex gap-3">
+          <button 
+            onClick={onClose}
+            disabled={isSubmitting}
+            className="flex-1 py-2.5 bg-slate-800 text-slate-300 text-sm font-semibold rounded-lg hover:bg-slate-700 transition disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button 
+            onClick={handleSubmit}
+            disabled={isSubmitting}
+            className="flex-1 py-2.5 bg-blue-400 text-slate-950 text-sm font-semibold rounded-lg hover:bg-blue-300 transition disabled:opacity-50 flex items-center justify-center gap-2"
+          >
+            {isSubmitting ? (
+              <>
+                <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                </svg>
+                Subscribing...
+              </>
+            ) : (
+              <>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" /></svg>
+                Subscribe
+              </>
+            )}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

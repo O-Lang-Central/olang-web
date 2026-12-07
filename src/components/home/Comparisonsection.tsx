@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import { motion } from "framer-motion";
 
 const ALTERNATIVES = [
@@ -10,16 +11,16 @@ const ALTERNATIVES = [
     missing:
       "No enforcement of what tools can actually do. Any step can call anything.",
     olang:
-      "Governs LangChain's tool calls, enforces resolver allowlists at runtime, and lets teams swap AI models without rewriting workflows.",
+      "Governs LangChain's tool calls, enforces resolver allowlists at runtime, and wraps existing agents with the OLangAgentWrapper SDK.",
   },
   {
     name: "LlamaIndex",
     color: "#f59e0b",
     what: "Indexes documents and retrieves context for RAG",
     missing:
-      "No policy layer. Retrieved context flows into LLM without validation.",
+      "No policy layer. Retrieved context flows into LLM without validation or audit.",
     olang:
-      "Wraps LlamaIndex retrieval with audit trails, output safety checks, and provider portability across models.",
+      "Wraps LlamaIndex retrieval with cryptographic audit trails, output safety checks, and provider portability across models.",
   },
   {
     name: "OpenAI Agents",
@@ -43,6 +44,22 @@ const ALTERNATIVES = [
 
 const MATRIX = [
   {
+    feature: "Plain English → .ol workflow generation",
+    langchain: false,
+    llamaindex: false,
+    openai: false,
+    guardrails: false,
+    olang: true,
+  },
+  {
+    feature: "Python SDK (OLangAgentWrapper)",
+    langchain: false,
+    llamaindex: false,
+    openai: false,
+    guardrails: false,
+    olang: true,
+  },
+  {
     feature: "Resolver allowlists",
     langchain: false,
     llamaindex: false,
@@ -51,7 +68,7 @@ const MATRIX = [
     olang: true,
   },
   {
-    feature: "Cryptographic audit trail",
+    feature: "Cryptographic audit trail (Merkle + RSA)",
     langchain: false,
     llamaindex: false,
     openai: false,
@@ -60,14 +77,6 @@ const MATRIX = [
   },
   {
     feature: "Replayable execution",
-    langchain: false,
-    llamaindex: false,
-    openai: false,
-    guardrails: false,
-    olang: true,
-  },
-  {
-    feature: "Merkle + RSA signing",
     langchain: false,
     llamaindex: false,
     openai: false,
@@ -91,7 +100,7 @@ const MATRIX = [
     olang: true,
   },
   {
-    feature: "PII redaction 20+ langs",
+    feature: "PII redaction (20+ languages)",
     langchain: false,
     llamaindex: false,
     openai: false,
@@ -116,6 +125,14 @@ const MATRIX = [
   },
   {
     feature: "ISO 42001 aligned",
+    langchain: false,
+    llamaindex: false,
+    openai: false,
+    guardrails: false,
+    olang: true,
+  },
+  {
+    feature: "Atomic revenue share (agent economy)",
     langchain: false,
     llamaindex: false,
     openai: false,
@@ -166,10 +183,9 @@ export function ComparisonSection() {
   return (
     <section
       id="compare"
-      className="py-24 px-[5%] border-t"
+      className="py-24 px-[5%] border-t border-white/[0.05]"
       style={{
         background: "linear-gradient(180deg, #050c18 0%, #060d1a 100%)",
-        borderColor: "rgba(255,255,255,0.08)",
       }}
     >
       <div className="max-w-[1000px] mx-auto">
@@ -181,7 +197,7 @@ export function ComparisonSection() {
           transition={{ duration: 0.5 }}
           className="text-center mb-8"
         >
-          <p className="font-mono text-[11px] text-blue-400 uppercase tracking-[0.4px] mb-4">
+          <p className="font-mono text-[11px] text-blue-muted uppercase tracking-[0.4px] mb-4">
             O-Lang vs Alternatives
           </p>
 
@@ -195,7 +211,7 @@ export function ComparisonSection() {
             </span>
           </h2>
 
-          <p className="text-[16px] text-white/65 max-w-[680px] mx-auto leading-relaxed">
+          <p className="text-[16px] text-white/70 max-w-[680px] mx-auto leading-relaxed">
             O-Lang wraps your existing AI stack with governance,
             cryptographic audit trails, and provider portability —
             allowing teams to switch AI models without disrupting
@@ -260,7 +276,7 @@ export function ComparisonSection() {
         </motion.div>
 
         {/* Cards grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-14 reveal">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-14">
           {ALTERNATIVES.map(
             ({ name, color, what, missing, olang }, i) => (
               <motion.div
@@ -290,7 +306,7 @@ export function ComparisonSection() {
 
                 {/* What it does */}
                 <div className="space-y-1">
-                  <p className="font-mono text-[10px] text-white/50 uppercase tracking-widest">
+                  <p className="font-mono text-[10px] text-white/60 uppercase tracking-widest">
                     What it does
                   </p>
 
@@ -343,7 +359,7 @@ export function ComparisonSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
-          className="rounded-[18px] overflow-hidden reveal"
+          className="rounded-[18px] overflow-hidden"
           style={{
             background:
               "linear-gradient(135deg, #0a1628 0%, #0d1b2e 100%)",
@@ -358,7 +374,7 @@ export function ComparisonSection() {
             }}
           >
             <div className="px-6 py-4">
-              <p className="font-mono text-[11px] text-white/50 uppercase tracking-widest">
+              <p className="font-mono text-[11px] text-white/60 uppercase tracking-widest">
                 Feature
               </p>
             </div>
@@ -388,7 +404,7 @@ export function ComparisonSection() {
                     color:
                       i === 4
                         ? "rgba(96,165,250,1)"
-                        : "rgba(255,255,255,0.45)",
+                        : "rgba(255,255,255,0.60)",
                   }}
                 >
                   {col}
@@ -463,7 +479,7 @@ export function ComparisonSection() {
             }}
           >
             <div className="px-6 py-4">
-              <p className="font-mono text-[11px] text-white/45 uppercase tracking-widest">
+              <p className="font-mono text-[11px] text-white/60 uppercase tracking-widest">
                 Governance score
               </p>
             </div>
@@ -471,19 +487,19 @@ export function ComparisonSection() {
             {[
               {
                 score: "1/10",
-                color: "rgba(255,255,255,0.30)",
+                color: "rgba(255,255,255,0.50)",
               },
               {
                 score: "1/10",
-                color: "rgba(255,255,255,0.30)",
+                color: "rgba(255,255,255,0.50)",
               },
               {
                 score: "1/10",
-                color: "rgba(255,255,255,0.30)",
+                color: "rgba(255,255,255,0.50)",
               },
               {
                 score: "2/10",
-                color: "rgba(255,255,255,0.45)",
+                color: "rgba(255,255,255,0.60)",
               },
               {
                 score: "10/10",
@@ -513,10 +529,10 @@ export function ComparisonSection() {
         </motion.div>
 
         {/* Bottom note */}
-        <p className="text-center text-[13px] text-white/50 mt-6 leading-relaxed">
+        <p className="text-center text-[13px] text-white/60 mt-6 leading-relaxed">
           O-Lang is not a replacement — it&apos;s a portable AI
           governance layer.
-          <span className="text-white/65">
+          <span className="text-white/80">
             {" "}
             Use it alongside any framework, model, or provider you
             already run.
